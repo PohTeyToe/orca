@@ -28,6 +28,9 @@ export const NO_UNTRACKED_CACHE = ['-c', 'core.untrackedCache=false'] as const
 
 export const CHECKPOINT_IDENTITY_ENV: NodeJS.ProcessEnv = CHECKPOINT_IDENTITY_GIT_ENV
 
+/** Only for a Git that hangs, such as in a hook: it holds the user's packed-refs.lock meanwhile. */
+const REF_WRITE_TIMEOUT_MS = 120_000
+
 export type CheckpointGitTarget = {
   cwd: string
   wslDistro?: string | null
@@ -78,13 +81,16 @@ export async function runCheckpointGit(
   } = {}
 ): Promise<CheckpointGitResult> {
   const wslDistro = checkpointWslDistro(target.cwd, target.wslDistro)
+  // A killed ref write leaves its lock files behind, so once started it finishes; the caller's own wait still ends on time.
+  const writesRefs = args.includes('update-ref')
+  const timeoutMs = writesRefs ? REF_WRITE_TIMEOUT_MS : target.timeoutMs
   let childEnded: Promise<void> | undefined
   try {
     const result = await gitExecFileAsync([...args], {
       cwd: target.cwd,
       ...(wslDistro ? { wslDistro } : {}),
-      ...(target.signal ? { signal: target.signal } : {}),
-      ...(target.timeoutMs !== undefined ? { timeout: target.timeoutMs } : {}),
+      ...(target.signal ? { [writesRefs ? 'admissionSignal' : 'signal']: target.signal } : {}),
+      ...(timeoutMs !== undefined ? { timeout: timeoutMs } : {}),
       env: options.env ?? buildCheckpointEnv(),
       wslCheckpointIdentity: args[0] === 'commit-tree',
       ...(target.privateIndexOnly ? { privateIndexOnly: true } : {}),

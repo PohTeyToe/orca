@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import type * as FsPromises from 'node:fs/promises'
-import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
@@ -218,6 +218,81 @@ describe('RewindCheckpoint cleanup admission tier, absence classification, and n
     expect(await storage.read({ kind: 'list-session', sessionId: 'sess-lock' })).toEqual([])
     expect(await hasGitCheckpointRef({ cwd: repo }, ref)).toBe(false)
   })
+
+  // #97588: a Git killed at the limit left its locks, and packed-refs.lock stops the user's own branch deletes.
+  it.skipIf(process.platform === 'win32')(
+    'lets a ref delete that outlasts the cleanup limit finish and release its locks',
+    async () => {
+      const repo = await createRepo()
+      const { storage } = createSqliteStorage()
+      let now = 10_000
+      const service = new RewindCheckpointService(storage, silentLogger, () => now)
+      const sessionId = 'sess-stalled'
+      const checkpointRef = turnCheckpointRef(sessionId, 'orca:send:1')
+      await git(repo, ['update-ref', checkpointRef, 'HEAD'])
+      await git(repo, ['pack-refs', '--all'])
+      await storage.write({
+        kind: 'upsert',
+        row: {
+          sessionId,
+          itemId: 'orca:send:1',
+          checkpointRef,
+          cwd: repo,
+          wslDistro: null,
+          gitCommonDir: path.join(repo, '.git'),
+          status: 'deleting',
+          capturedAt: 1
+        }
+      })
+      // Suspended with its locks held, Git cannot act on a signal, like one waiting for a stalled disk.
+      const hook = path.join(repo, '.git', 'hooks', 'reference-transaction')
+      await mkdir(path.dirname(hook), { recursive: true })
+      await writeFile(
+        hook,
+        '#!/bin/sh\n[ "$1" = prepared ] || exit 0\nrm "$0"\nkill -STOP $PPID\necho $PPID >&2\n',
+        { mode: 0o755 }
+      )
+      const locks = async () =>
+        (await readdir(path.join(repo, '.git'), { recursive: true })).filter((file) =>
+          file.endsWith('.lock')
+        )
+      const suspended = Promise.withResolvers<number>()
+      let ended: Promise<void> | undefined
+      gitExecOverride = (args, options, original) =>
+        original(
+          args,
+          args.includes('update-ref')
+            ? {
+                ...options,
+                onStderr: (pid) => suspended.resolve(Number(pid)),
+                observeChildTermination: (terminated) => (ended = terminated)
+              }
+            : options
+        )
+
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      try {
+        const drained = service.drainDeletingCheckpoints()
+        const gitPid = await suspended.promise
+        try {
+          expect(await locks()).toHaveLength(2)
+          await vi.advanceTimersByTimeAsync(15_000)
+          await drained
+        } finally {
+          process.kill(gitPid, 'SIGCONT')
+        }
+      } finally {
+        vi.useRealTimers()
+      }
+      await ended
+
+      expect(await locks()).toEqual([])
+      expect(await git(repo, ['for-each-ref', 'refs/orca'])).toBe('')
+      now += 60_000
+      await service.drainDeletingCheckpoints()
+      expect(await storage.read({ kind: 'list-session', sessionId })).toEqual([])
+    }
+  )
 
   it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
     'retains cleanup debt when stat on cwd fails with EACCES instead of treating it as absent',
