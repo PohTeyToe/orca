@@ -3,12 +3,15 @@ import { FileDiff } from 'lucide-react'
 import { toast } from 'sonner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
+import { findNativeChatTabOwnerWorktreeId } from '@/lib/agent-session/tab-identity/native-chat-tab-owner'
+import { useNativeChatVisualOwner } from '@/lib/agent-session/tab-identity/native-chat-visual-owner'
 import { getRuntimeGitCommitCompare } from '@/runtime/source-control/git/runtime-git-diff-client'
 import type { RuntimeFileOperationArgs } from '@/runtime/files/runtime-file-client-types'
 import {
   getRuntimeTargetHostId,
   runtimeTargetEnvironmentId
 } from '@/runtime/rpc/targets/runtime-client-target'
+import { useAppStore } from '@/store'
 import { appStoreActions } from '@/store/actions'
 import { ellipsizeCodeUnits } from '#shared/text/surrogate-safe-text-slice'
 import { sayNativeChatRewindCheckpointUnavailable } from './native-chat-rewind-copy'
@@ -27,6 +30,7 @@ export function NativeChatChangesSinceAction({
   changesSince: NonNullable<NativeChatRewindSurface['changesSince']>
 }): React.JSX.Element {
   const t = useTranslate()
+  const tabId = useNativeChatVisualOwner()?.tabId
   const [opening, setOpening] = useState(false)
   const label = t('components.native-chat.changesSince.action', 'Changes since this message')
   const open = async (): Promise<void> => {
@@ -39,9 +43,18 @@ export function NativeChatChangesSinceAction({
     if (summary.status !== 'ready') {
       throw new Error(summary.errorMessage)
     }
+    if (tabId && !findNativeChatTabOwnerWorktreeId(useAppStore.getState(), tabId)) {
+      return
+    }
+    const compared = t(
+      'components.native-chat.changesSince.compared',
+      'Compared {{folder}}, without ignored files, Git LFS files and edits inside submodules.',
+      { folder: since.folder }
+    )
     if (entries.length === 0) {
       toast.message(
-        t('components.native-chat.changesSince.none', 'No files changed since this message.')
+        t('components.native-chat.changesSince.none', 'No files changed since this message.'),
+        { description: compared }
       )
       return
     }
@@ -53,7 +66,7 @@ export function NativeChatChangesSinceAction({
       summary,
       entries,
       markdown ? title : label,
-      undefined,
+      compared,
       {
         runtimeEnvironmentId: runtimeTargetEnvironmentId(target),
         // The compare's host, even if another copy of the workspace is active by now.

@@ -87,7 +87,7 @@ function wasWrittenSince(
   )
 }
 
-function quoteStdinPath(gitPath: string): string {
+export function quoteStdinPath(gitPath: string): string {
   return /^"|[\r\n]/.test(gitPath)
     ? `"${gitPath.replace(/["\\]/g, '\\$&').replaceAll('\r', '\\r').replaceAll('\n', '\\n')}"`
     : gitPath

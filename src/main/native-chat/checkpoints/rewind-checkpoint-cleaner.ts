@@ -12,6 +12,7 @@ import {
 import { checkpointCleanupDistroState } from './git/git-checkpoint-cleanup-distro'
 import { deleteGitCheckpointRefs } from './git/git-checkpoint-restore'
 import {
+  changesSinceRef,
   checkpointScopeRefPrefix,
   CLEANUP_TIMEOUT_MS,
   combineCheckpointSignals,
@@ -277,6 +278,10 @@ export class RewindCheckpointCleaner {
                   Boolean(row && row.status !== 'missing')
                 )
                 .map((row) => row.checkpointRef)
+            }
+            if (refsToDelete.length > 0) {
+              // It can show files of a removed checkpoint, and no row of its own leads here.
+              refsToDelete = [...refsToDelete, changesSinceRef(sessionId)]
             }
             if (refsToDelete.length > 0 || options.sweepScopePrefix) {
               // Asked again: the distro may have stopped while this waited for the lock.

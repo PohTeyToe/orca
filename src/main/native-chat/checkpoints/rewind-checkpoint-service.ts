@@ -4,11 +4,10 @@ import type {
 } from '#shared/agent-session/lifecycle/rewind/agent-session-rewind'
 import type { AgentSessionRewindReason } from '#shared/agent-session/lifecycle/rewind/agent-session-rewind-reasons'
 import type { StructuredAgentSessionLogger } from '../agent-session-wire/host/structured-agent-session-logger'
-import { captureGitCheckpoint } from './git/git-checkpoint-capture'
-import { runCheckpointGit } from './git/git-checkpoint-env'
 import { hasGitCheckpointRef } from './git/git-checkpoint-restore'
 import {
   BASELINE_CAPTURE_BUDGET_MS,
+  CHANGES_SINCE_TIMEOUT_MS,
   checkpointScopeRefPrefix,
   CheckpointTimeoutTracker,
   CLEANUP_TIMEOUT_MS,
@@ -27,6 +26,7 @@ import {
   runRewindCheckpointCaptureAttempt,
   saveRewindCheckpointRow
 } from './rewind-checkpoint-capture-transaction'
+import { commitChangesSince } from './rewind-checkpoint-changes-since'
 import { RewindCheckpointCleaner } from './rewind-checkpoint-cleaner'
 import { withCheckpointGitCause } from './rewind-checkpoint-git-cause'
 import { RewindCheckpointIndexWarmer } from './rewind-checkpoint-index-warmup'
@@ -248,7 +248,10 @@ export class RewindCheckpointService {
     return { canRestoreFiles: false, reason: moved ? 'folder-changed' : 'checkpoint-unavailable' }
   }
 
-  /** The chat's folder as it is now, as a commit on top of `itemId`'s checkpoint. No file, index or turn ref changes. */
+  /**
+   * The chat's folder as it is now, as a commit on top of `itemId`'s checkpoint. No file, index or
+   * turn ref changes. A message sent meanwhile ends it, as it needs the same lock for its own.
+   */
   async changesSince(input: {
     sessionId: string
     itemId: string
@@ -259,10 +262,13 @@ export class RewindCheckpointService {
     if (!row) {
       return { reason: 'no-checkpoint' }
     }
-    // The next message waits for this lock, so take no longer than its own snapshot may.
-    const timeoutMs = BASELINE_CAPTURE_BUDGET_MS
-    const signal = AbortSignal.timeout(timeoutMs)
-    const target = { cwd: row.cwd, wslDistro: row.wslDistro, signal, timeoutMs }
+    const { cwd, wslDistro, checkpointRef } = row
+    const lockKey = workspaceLockKey(cwd, wslDistro)
+    const timeoutMs = CHANGES_SINCE_TIMEOUT_MS
+    const giveWay = new AbortController()
+    const budget = combineCheckpointSignals(giveWay.signal, timeoutMs)
+    const { signal } = budget
+    const target = { cwd, wslDistro, signal, timeoutMs }
     const commitNow = async (): Promise<AgentSessionChangesSinceResult> => {
       const check = await this.checkRewindCheckpoint({
         ...input,
@@ -276,28 +282,20 @@ export class RewindCheckpointService {
       if ('refusal' in workspace) {
         return { reason: 'folder-changed' }
       }
-      const git = { ...target, cwd: workspace.cwd }
-      const ref = `${checkpointScopeRefPrefix(sessionId)}changes-since`
-      const now = (await captureGitCheckpoint(git, ref)).commitOid
-      const revParse = async (args: string[], allowNonZeroExit = false): Promise<string> =>
-        (await runCheckpointGit(git, ['rev-parse', ...args], { allowNonZeroExit })).stdout
-      // Outside the chat's folder a snapshot holds HEAD, where a commit can bring in older edits.
-      const folder = (await revParse(['--show-prefix'])).replace(/\/?\r?\n$/, '')
-      const tree = (await revParse(['--verify', '--quiet', `${now}:${folder}`], true)).trim()
-      const path = JSON.stringify(folder)
-      const commit = [
-        `commit ${ref}`,
-        'committer Orca <checkpoints@orca.local> now',
-        'data 0',
-        `from ${row.checkpointRef}`,
-        tree ? `M 040000 ${tree} ${path}` : `D ${path}`
-      ]
-      // The ref keeps Git from cleaning up the shown commit; deleting the chat deletes it.
-      const args = ['fast-import', '--quiet', '--force', '--date-format=now']
-      await runCheckpointGit(git, args, { stdin: `${commit.join('\n')}\n` })
-      return { commitOid: (await revParse(['--verify', ref])).trim() }
+      const commitOid = await commitChangesSince({ ...target, cwd: workspace.cwd }, row, () =>
+        this.indexWarmer.noteCaptured(sessionId, lockKey)
+      )
+      return { commitOid, folder: cwd }
     }
-    return this.workspaceLocks.run(row.cwd, row.wslDistro, commitNow, signal)
+    const warmUpAfterTimeout = (error: unknown): never => {
+      if (budget.timedOut()) {
+        void this.indexWarmer.start({ sessionId, cwd, wslDistro, checkpointRef, lockKey })
+      }
+      throw error
+    }
+    return this.workspaceLocks
+      .run(cwd, wslDistro, () => commitNow().catch(warmUpAfterTimeout), signal, { giveWay })
+      .finally(budget.cleanup)
   }
 
   /** Preflight check before provider rollback: verifies checkpoint and idle workspace. */

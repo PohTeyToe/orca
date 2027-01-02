@@ -9,6 +9,7 @@ import type { RuntimeFileOperationArgs } from '@/runtime/files/runtime-file-clie
 import type { NativeChatMessage } from '../../../../../../shared/native-chat/native-chat-types'
 import { isNativeChatTemporaryUserMessage } from '../../../../../../shared/native-chat/transcript/pending-sends/native-chat-pending-sends'
 import { useTranslate } from '@/i18n/use-translate'
+import { isFloatingWorkspaceId } from '#shared/workspace/identity/floating-workspace-worktree'
 import type { NativeChatDeliveryNotice } from './NativeChatMessageRow'
 import { NativeChatChangesSinceAction } from '../actions/NativeChatChangesSinceAction'
 import { NativeChatRewindAction } from '../actions/NativeChatRewindAction'
@@ -72,7 +73,12 @@ function UserMessageMeta({
         <NativeChatReplyAction source={{ messageId, author: 'user', text: markdown }} />
       ) : null}
       <NativeChatMessageTimestamp timestamp={timestamp} focusable />
-      {rewind?.surface.changesSince && runtimeContext && worktreeId && worktreePath ? (
+      {rewind?.surface.changesSince &&
+      runtimeContext &&
+      worktreeId &&
+      worktreePath &&
+      // Git views open only in a workspace.
+      !isFloatingWorkspaceId(worktreeId) ? (
         <NativeChatChangesSinceAction
           itemId={rewind.itemId}
           markdown={markdown}

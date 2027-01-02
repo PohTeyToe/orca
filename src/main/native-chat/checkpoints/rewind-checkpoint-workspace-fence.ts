@@ -24,6 +24,7 @@ export {
 
 type ActiveWorkspaceTask = {
   scope: WorkspaceScope
+  giveWay?: AbortController
   done: Promise<void>
 }
 
@@ -244,7 +245,12 @@ export class WorkspaceLockMap {
     wslDistro: string | null,
     task: () => Promise<T>,
     waitSignal?: AbortSignal,
-    options?: { scope?: WorkspaceScope | null; onScope?: (scope: WorkspaceScope) => void }
+    options?: {
+      scope?: WorkspaceScope | null
+      onScope?: (scope: WorkspaceScope) => void
+      /** Aborted when a task without one needs the workspace, such as a message's own snapshot. */
+      giveWay?: AbortController
+    }
   ): Promise<T> {
     if (waitSignal?.aborted) {
       throw waitSignal.reason ?? new Error('aborted')
@@ -261,22 +267,26 @@ export class WorkspaceLockMap {
     if (waitSignal?.aborted) {
       throw waitSignal.reason ?? new Error('aborted')
     }
-    return this.runWithScope(scope, task, waitSignal)
+    return this.runWithScope(scope, task, waitSignal, options?.giveWay)
   }
 
   private async runWithScope<T>(
     scope: WorkspaceScope,
     task: () => Promise<T>,
-    waitSignal?: AbortSignal
+    waitSignal?: AbortSignal,
+    giveWay?: AbortController
   ): Promise<T> {
     const predecessors: Promise<void>[] = []
     for (const existing of this.activeTasks) {
       if (workspaceScopesOverlap(scope, existing.scope)) {
         predecessors.push(existing.done)
+        if (!giveWay) {
+          existing.giveWay?.abort()
+        }
       }
     }
     const deferred = Promise.withResolvers<void>()
-    const entry: ActiveWorkspaceTask = { scope, done: deferred.promise }
+    const entry: ActiveWorkspaceTask = { scope, giveWay, done: deferred.promise }
     this.activeTasks.add(entry)
     const release = () => {
       this.activeTasks.delete(entry)

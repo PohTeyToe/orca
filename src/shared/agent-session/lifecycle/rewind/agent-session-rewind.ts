@@ -41,9 +41,9 @@ export type AgentSessionRewindCheckpointAvailability =
   | { canRestoreFiles: true }
   | { canRestoreFiles: false; reason: AgentSessionRewindCheckpointUnavailableReason }
 
-/** `commitOid` is a commit whose parent is the snapshot taken before the message. */
+/** `commitOid` is a commit of `folder` whose parent is the snapshot taken before the message. */
 export type AgentSessionChangesSinceResult =
-  | { commitOid: string }
+  | { commitOid: string; folder: string }
   | { reason: AgentSessionRewindCheckpointUnavailableReason }
 
 export type AgentSessionRewindParams = {

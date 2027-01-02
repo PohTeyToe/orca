@@ -9,6 +9,8 @@ import { GitCommandTimeoutError } from '#shared/git/commands/git-command-timeout
 import { CHECKPOINT_REFS_PREFIX } from './git/git-checkpoint-env'
 
 export const BASELINE_CAPTURE_BUDGET_MS = 5_000
+/** Longer than a message's own snapshot may take, as this gives way to it; a paired host's call ends at 15 s. */
+export const CHANGES_SINCE_TIMEOUT_MS = 10_000
 export const RESTORE_MUTATION_TIMEOUT_MS = 30_000
 export const CLEANUP_TIMEOUT_MS = 15_000
 export const MAX_READY_CHECKPOINTS_PER_SESSION = 30
@@ -56,6 +58,11 @@ export function checkpointScopeRefPrefix(sessionId: string): string {
 export function turnCheckpointRef(sessionId: string, itemId: string): string {
   const itemHash = createHash('sha256').update(itemId).digest('hex').slice(0, 20)
   return `${checkpointScopeRefPrefix(sessionId)}turn-${itemHash}`
+}
+
+/** Holds the last shown changes; goes with any checkpoint of the chat that is removed. */
+export function changesSinceRef(sessionId: string): string {
+  return `${checkpointScopeRefPrefix(sessionId)}changes-since`
 }
 
 export function workspaceLockKey(cwd: string, wslDistro: string | null): string {
