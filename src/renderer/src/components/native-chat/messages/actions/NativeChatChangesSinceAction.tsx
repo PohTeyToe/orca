@@ -5,6 +5,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useTranslate } from '@/i18n/use-translate'
 import { getRuntimeGitCommitCompare } from '@/runtime/source-control/git/runtime-git-diff-client'
 import type { RuntimeFileOperationArgs } from '@/runtime/files/runtime-file-client-types'
+import {
+  getRuntimeTargetHostId,
+  runtimeTargetEnvironmentId
+} from '@/runtime/rpc/targets/runtime-client-target'
 import { appStoreActions } from '@/store/actions'
 import { ellipsizeCodeUnits } from '#shared/text/surrogate-safe-text-slice'
 import { sayNativeChatRewindCheckpointUnavailable } from './native-chat-rewind-copy'
@@ -41,7 +45,7 @@ export function NativeChatChangesSinceAction({
       )
       return
     }
-    const { target, worktreeId, worktreePath } = workspace
+    const { target, worktreeId, worktreePath, expectedExecutionHostId: at } = workspace
     const title = `${label}: ${ellipsizeCodeUnits(markdown.trim().split('\n', 1)[0], 80)}`
     appStoreActions.openCommitAllDiffs(
       worktreeId,
@@ -50,7 +54,11 @@ export function NativeChatChangesSinceAction({
       entries,
       markdown ? title : label,
       undefined,
-      { runtimeEnvironmentId: target.kind === 'environment' ? target.environmentId : null }
+      {
+        runtimeEnvironmentId: runtimeTargetEnvironmentId(target),
+        // The compare's host, even if another copy of the workspace is active by now.
+        executionHostId: at?.startsWith('ssh:') ? at : getRuntimeTargetHostId(target)
+      }
     )
   }
   const failed = t(

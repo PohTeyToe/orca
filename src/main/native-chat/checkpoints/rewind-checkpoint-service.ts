@@ -5,11 +5,7 @@ import type {
 import type { AgentSessionRewindReason } from '#shared/agent-session/lifecycle/rewind/agent-session-rewind-reasons'
 import type { StructuredAgentSessionLogger } from '../agent-session-wire/host/structured-agent-session-logger'
 import { captureGitCheckpoint } from './git/git-checkpoint-capture'
-import {
-  buildCheckpointEnv,
-  CHECKPOINT_IDENTITY_ENV,
-  runCheckpointGit
-} from './git/git-checkpoint-env'
+import { runCheckpointGit } from './git/git-checkpoint-env'
 import { hasGitCheckpointRef } from './git/git-checkpoint-restore'
 import {
   BASELINE_CAPTURE_BUDGET_MS,
@@ -252,7 +248,7 @@ export class RewindCheckpointService {
     return { canRestoreFiles: false, reason: moved ? 'folder-changed' : 'checkpoint-unavailable' }
   }
 
-  /** The files as they are now, as a commit on top of `itemId`'s checkpoint. No file, index or turn ref changes. */
+  /** The chat's folder as it is now, as a commit on top of `itemId`'s checkpoint. No file, index or turn ref changes. */
   async changesSince(input: {
     sessionId: string
     itemId: string
@@ -282,13 +278,24 @@ export class RewindCheckpointService {
       }
       const git = { ...target, cwd: workspace.cwd }
       const ref = `${checkpointScopeRefPrefix(sessionId)}changes-since`
-      const tree = `${(await captureGitCheckpoint(git, ref)).commitOid}^{tree}`
-      const args = ['commit-tree', tree, '-p', row.checkpointRef, '-m', 'Changes']
-      const env = buildCheckpointEnv(CHECKPOINT_IDENTITY_ENV)
-      const commitOid = (await runCheckpointGit(git, args, { env })).stdout.trim()
-      // Keeps Git from cleaning up the shown commit; deleting the chat deletes the ref.
-      await runCheckpointGit(git, ['update-ref', ref, commitOid])
-      return { commitOid }
+      const now = (await captureGitCheckpoint(git, ref)).commitOid
+      const revParse = async (args: string[], allowNonZeroExit = false): Promise<string> =>
+        (await runCheckpointGit(git, ['rev-parse', ...args], { allowNonZeroExit })).stdout
+      // Outside the chat's folder a snapshot holds HEAD, where a commit can bring in older edits.
+      const folder = (await revParse(['--show-prefix'])).replace(/\/?\r?\n$/, '')
+      const tree = (await revParse(['--verify', '--quiet', `${now}:${folder}`], true)).trim()
+      const path = JSON.stringify(folder)
+      const commit = [
+        `commit ${ref}`,
+        'committer Orca <checkpoints@orca.local> now',
+        'data 0',
+        `from ${row.checkpointRef}`,
+        tree ? `M 040000 ${tree} ${path}` : `D ${path}`
+      ]
+      // The ref keeps Git from cleaning up the shown commit; deleting the chat deletes it.
+      const args = ['fast-import', '--quiet', '--force', '--date-format=now']
+      await runCheckpointGit(git, args, { stdin: `${commit.join('\n')}\n` })
+      return { commitOid: (await revParse(['--verify', ref])).trim() }
     }
     return this.workspaceLocks.run(row.cwd, row.wslDistro, commitNow, signal)
   }

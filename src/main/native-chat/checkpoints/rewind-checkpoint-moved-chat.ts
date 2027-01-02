@@ -16,6 +16,8 @@ export function rewindCheckpointsAsMovedChat(
       asChat(sessionId, () => checkpoints.captureTurnBaseline(sessionId, ...rest)),
     checkRewindCheckpoint: (sessionId, ...rest) =>
       asChat(sessionId, () => checkpoints.checkRewindCheckpoint(sessionId, ...rest)),
+    changesSince: (sessionId, itemId) =>
+      asChat(sessionId, () => checkpoints.changesSince(sessionId, itemId)),
     preflightRestoreForRewind: (sessionId, itemId) =>
       asChat(sessionId, () => checkpoints.preflightRestoreForRewind(sessionId, itemId)),
     restoreForRewind: (sessionId, ...rest) =>

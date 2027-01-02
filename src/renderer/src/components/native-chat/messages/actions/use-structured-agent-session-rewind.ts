@@ -7,6 +7,8 @@ import {
   useStructuredAgentSessionHostRecoversRewindOnSend,
   useStructuredAgentSessionHostRewindsFiles
 } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability'
+import { useAnswersAsTeammateDevice } from '@/runtime/hosts/teammate-views/teammate-view-environment'
+import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
 import { callStructuredAgentSession } from '@/runtime/native-chat/requests/structured-agent-session-call'
 import { useChatMemberLimits } from '@/lib/bots/use-bot-member-limit'
 import type { StructuredAgentSessionWrite } from '../../session/structured/writes/use-structured-agent-session-mutate'
@@ -37,6 +39,7 @@ export function useStructuredAgentSessionRewind(
     : undefined
   const hostRewindsFiles = useStructuredAgentSessionHostRewindsFiles(target)
   const { bot: botReason, chat: memberReason } = useChatMemberLimits(target, sessionId)
+  const asTeammate = useAnswersAsTeammateDevice(runtimeTargetEnvironmentId(target) ?? '')
   // A Member rewinds the talk of their own chats, never the files it changed.
   const supportsFileRewind = botReason === null && hostRewindsFiles
   const showsChangesSince =
@@ -44,7 +47,9 @@ export function useStructuredAgentSessionRewind(
       target,
       AGENT_SESSION_CHANGES_SINCE_RUNTIME_CAPABILITY,
       true
-    ) && supportsFileRewind
+    ) &&
+    supportsFileRewind &&
+    !asTeammate
   const changesSince = useCallback(
     (itemId: string) =>
       callStructuredAgentSession(target, 'agentSession.changesSince', { sessionId, itemId }),
