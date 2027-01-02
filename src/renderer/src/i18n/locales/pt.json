@@ -27549,6 +27549,12 @@
         "website": "Abre o site do {{agent}}.",
         "orCheckCommand": "Ou verifique seu Comando em Configurações › Agentes",
         "checkCommand": "Verifique seu Comando em Configurações › Agentes"
+      },
+      "changesSince": {
+        "action": "Alterações desde esta mensagem",
+        "none": "Nenhum arquivo alterado desde esta mensagem.",
+        "compared": "{{folder}} foi comparada, sem arquivos ignorados, arquivos do Git LFS, pastas que o Orca não consegue abrir nem repositórios dentro dela.",
+        "failed": "Não foi possível mostrar as alterações desde esta mensagem. Tente novamente."
       }
     },
     "tab": {

@@ -25128,6 +25128,12 @@
         "website": "Abre el sitio web de {{agent}}.",
         "orCheckCommand": "O revisa su Comando en Ajustes › Agentes",
         "checkCommand": "Revisa su Comando en Ajustes › Agentes"
+      },
+      "changesSince": {
+        "action": "Cambios desde este mensaje",
+        "none": "No se cambiaron archivos desde este mensaje.",
+        "compared": "Se comparó {{folder}}, sin archivos ignorados, archivos de Git LFS, carpetas que Orca no puede abrir ni repositorios que contenga.",
+        "failed": "No se pudieron mostrar los cambios desde este mensaje. Inténtalo de nuevo."
       }
     },
     "tab": {

@@ -25919,6 +25919,12 @@
         "website": "Ouvre le site web de {{agent}}.",
         "orCheckCommand": "Ou vérifiez sa Commande dans Paramètres › Agents",
         "checkCommand": "Vérifiez sa Commande dans Paramètres › Agents"
+      },
+      "changesSince": {
+        "action": "Modifications depuis ce message",
+        "none": "Aucun fichier modifié depuis ce message.",
+        "compared": "{{folder}} a été comparé, sans les fichiers ignorés, les fichiers Git LFS, les dossiers qu'Orca ne peut pas ouvrir ni les dépôts qu'il contient.",
+        "failed": "Impossible d'afficher les modifications depuis ce message. Réessayez."
       }
     },
     "tab": {

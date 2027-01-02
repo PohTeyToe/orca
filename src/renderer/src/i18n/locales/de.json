@@ -26198,6 +26198,12 @@
         "website": "Öffnet die Website von {{agent}}.",
         "orCheckCommand": "Oder den Befehl unter Einstellungen › Agenten prüfen",
         "checkCommand": "Den Befehl unter Einstellungen › Agenten prüfen"
+      },
+      "changesSince": {
+        "action": "Änderungen seit dieser Nachricht",
+        "none": "Seit dieser Nachricht wurden keine Dateien geändert.",
+        "compared": "{{folder}} verglichen, ohne ignorierte Dateien, Git-LFS-Dateien, Ordner, die Orca nicht öffnen kann, und darin enthaltene Repositorys.",
+        "failed": "Die Änderungen seit dieser Nachricht konnten nicht angezeigt werden. Versuche es erneut."
       }
     },
     "tab": {

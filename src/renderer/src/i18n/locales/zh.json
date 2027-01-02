@@ -24729,6 +24729,12 @@
         "website": "打开 {{agent}} 的网站。",
         "orCheckCommand": "或检查设置 › 智能体中的命令",
         "checkCommand": "检查设置 › 智能体中的命令"
+      },
+      "changesSince": {
+        "action": "此消息之后的更改",
+        "none": "此消息之后没有更改任何文件。",
+        "compared": "已比较 {{folder}}，不包括被忽略的文件、Git LFS 文件、Orca 无法打开的文件夹以及其中的仓库。",
+        "failed": "无法显示此消息之后的更改。请重试。"
       }
     },
     "tab": {

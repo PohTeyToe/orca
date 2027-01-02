@@ -26195,6 +26195,12 @@
         "website": "開啟 {{agent}} 的網站。",
         "orCheckCommand": "或檢查「設定 › 代理程式」中的命令",
         "checkCommand": "檢查「設定 › 代理程式」中的命令"
+      },
+      "changesSince": {
+        "action": "此訊息之後的變更",
+        "none": "此訊息之後沒有變更任何檔案。",
+        "compared": "已比較 {{folder}}，不包括被忽略的檔案、Git LFS 檔案、Orca 無法開啟的資料夾以及其中的儲存庫。",
+        "failed": "無法顯示此訊息之後的變更。請再試一次。"
       }
     },
     "tab": {

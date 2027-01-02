@@ -26198,6 +26198,12 @@
         "website": "{{agent}} web sitesini açar.",
         "orCheckCommand": "Ya da Ayarlar › Ajanlar bölümündeki Komut ayarını kontrol edin",
         "checkCommand": "Ayarlar › Ajanlar bölümündeki Komut ayarını kontrol edin"
+      },
+      "changesSince": {
+        "action": "Bu mesajdan sonraki değişiklikler",
+        "none": "Bu mesajdan sonra değiştirilen dosya yok.",
+        "compared": "{{folder}} karşılaştırıldı; yok sayılan dosyalar, Git LFS dosyaları, Orca'nın açamadığı klasörler ve içindeki depolar hariç.",
+        "failed": "Bu mesajdan sonraki değişiklikler gösterilemedi. Tekrar deneyin."
       }
     },
     "tab": {
