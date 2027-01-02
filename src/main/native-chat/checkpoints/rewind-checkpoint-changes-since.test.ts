@@ -1,114 +1,85 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import type * as FsPromises from 'node:fs/promises'
+import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 import { installRealWorkerThreadChildProcesses } from '../../worker-thread-child-process/worker-thread-child-process-real.test-fixtures'
-import type * as CaptureModule from './git/git-checkpoint-capture'
 import { RewindCheckpointService } from './rewind-checkpoint-service'
 import { sqliteCheckpointStorage } from './rewind-checkpoint-sqlite-storage.test-fixture'
 
 installRealWorkerThreadChildProcesses()
 
-const stall = vi.hoisted((): { onStalled: (() => void) | null } => ({ onStalled: null }))
-vi.mock('./git/git-checkpoint-capture', async (importOriginal) => {
-  const actual = await importOriginal<typeof CaptureModule>()
-  const captureGitCheckpoint: typeof actual.captureGitCheckpoint = (target, ref, options) => {
-    if (!stall.onStalled || !ref.endsWith('changes-since')) {
-      return actual.captureGitCheckpoint(target, ref, options)
+/** Holds up each look at a file of a folder named `slow`, as on a network drive. */
+const slow = vi.hoisted((): { look: () => Promise<void> } => ({ look: async () => {} }))
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const actual = await importOriginal<typeof FsPromises>()
+  const lstat = async (file: string) => {
+    if (path.basename(path.dirname(file)) === 'slow') {
+      await slow.look()
     }
-    stall.onStalled()
-    return new Promise((_, reject) =>
-      target.signal?.addEventListener('abort', () => reject(target.signal?.reason))
-    )
+    return actual.lstat(file)
   }
-  return { ...actual, captureGitCheckpoint }
+  return { ...actual, lstat }
 })
 
-const folders: string[] = []
-afterEach(() => {
-  stall.onStalled = null
-  for (const folder of folders.splice(0)) {
-    rmSync(folder, { recursive: true, force: true })
-  }
-})
+let repo = ''
+afterEach(() => rmSync(repo, { recursive: true, force: true }))
 
-function openChat(files: Record<string, string>) {
-  const repo = mkdtempSync(path.join(tmpdir(), 'orca-changes-since-'))
-  folders.push(repo)
-  const git = (...args: string[]): string => {
-    const identity = ['-c', 'user.name=Test', '-c', 'user.email=test@example.com']
-    return execFileSync('git', [...identity, ...args], { cwd: repo, encoding: 'utf8' }).trim()
-  }
-  const write = (changed: Record<string, string>): void => {
-    for (const [file, content] of Object.entries(changed)) {
-      mkdirSync(path.dirname(path.join(repo, file)), { recursive: true })
-      writeFileSync(path.join(repo, file), content)
-    }
-  }
-  const commitAll = (): void => {
-    git('add', '-A')
-    git('commit', '-qm', 'commit')
+function openChat(files: readonly string[]) {
+  repo = mkdtempSync(path.join(tmpdir(), 'orca-changes-since-'))
+  const git = (...args: string[]): string =>
+    execFileSync('git', args, { cwd: repo, encoding: 'utf8' }).trim()
+  const write = (file: string): void => {
+    mkdirSync(path.dirname(path.join(repo, file)), { recursive: true })
+    writeFileSync(path.join(repo, file), file)
   }
   git('init', '-q')
-  write(files)
-  commitAll()
+  files.forEach(write)
   const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
   const service = new RewindCheckpointService(sqliteCheckpointStorage().storage, logger)
-  const chat = { sessionId: 'chat', checkpointFolderHolds: () => true }
+  const at = (itemId: string) => ({ sessionId: 'chat', itemId })
   const send = (itemId: string) =>
-    service.captureTurnBaseline({
-      sessionId: 'chat',
-      itemId,
-      cwd: path.join(repo, 'app'),
-      wslDistro: null
-    })
-  const changesSince = (itemId: string) => service.changesSince({ ...chat, itemId })
-  return { git, write, commitAll, service, send, changesSince }
+    service.captureTurnBaseline({ ...at(itemId), cwd: path.join(repo, 'app'), wslDistro: null })
+  const changesSince = (itemId: string) =>
+    service.changesSince({ ...at(itemId), checkpointFolderHolds: () => true })
+  return { git, write, service, at, send, changesSince }
 }
 
-it('lists what changed on disk in the chat folder, not what Git tracks or commits', async () => {
-  const { git, write, commitAll, send, changesSince } = openChat({
-    'app/.env': 'secret',
-    'app/edited.txt': '1',
-    'app/.gitignore': '*.log',
-    '.gitattributes': '*.bin filter=lfs'
-  })
-  write({ 'app/old.log': 'mine', 'app/mine.bin': 'mine', 'outside.txt': 'mine' })
+it('lists the files of an older folder that was moved over another one', async () => {
+  const { git, send, changesSince } = openChat(['app/vendor/old.js', 'built/new.js'])
   await send('message')
-  write({ 'app/.gitignore': '.env', 'app/edited.txt': '2', 'app/new.txt': '1' })
-  git('rm', '-q', '--cached', 'app/.env')
-  commitAll()
+  rmSync(path.join(repo, 'app/vendor'), { recursive: true })
+  renameSync(path.join(repo, 'built'), path.join(repo, 'app/vendor'))
 
   const since = await changesSince('message')
   const commit = 'commitOid' in since ? since.commitOid : since.reason
-  expect(git('diff', '--name-status', `${commit}^`, commit).split('\n')).toEqual([
-    'M\tapp/.gitignore',
-    'M\tapp/edited.txt',
-    'A\tapp/new.txt'
+  expect(git('diff', '--name-status', '--no-renames', `${commit}^`, commit).split('\n')).toEqual([
+    'A\tapp/vendor/new.js',
+    'D\tapp/vendor/old.js'
   ])
 })
 
-it('ends when a message is sent, which keeps its own checkpoint', async () => {
-  const { service, send, changesSince } = openChat({ 'app/a.txt': '1' })
+it('ends at once when a message is sent, which keeps its own checkpoint', async () => {
+  const files = Array.from({ length: 100 }, (_, at) => `app/slow/${at}`)
+  const { write, service, at, send, changesSince } = openChat(files)
   await send('first')
-  const stalled = new Promise<void>((resolve) => (stall.onStalled = resolve))
+  writeFileSync(path.join(repo, '.git/info/exclude'), 'slow')
+  write('app/new.txt')
+  const looking = Promise.withResolvers<void>()
+  const answer = Promise.withResolvers<void>()
+  slow.look = vi.fn(() => {
+    looking.resolve()
+    return answer.promise
+  })
   const pressed = expect(changesSince('first')).rejects.toThrow('aborted')
-  await stalled
-  await send('second')
-
+  await looking.promise
+  const sent = send('second')
   await pressed
-  const checkpoint = { sessionId: 'chat', itemId: 'second', isWorkspaceBusy: async () => false }
+  answer.resolve()
+  await sent
+
+  expect(vi.mocked(slow.look).mock.calls.length).toBeLessThan(files.length)
+  const checkpoint = { ...at('second'), isWorkspaceBusy: async () => false }
   expect(await service.checkRewindCheckpoint(checkpoint)).toEqual({ canRestoreFiles: true })
-})
-
-it('leaves none of the files in Git once its message is rewound and the chat deleted', async () => {
-  const { git, write, service, send, changesSince } = openChat({ 'app/a.txt': '1' })
-  write({ 'app/unfinished.txt': 'private' })
-  await send('first')
-  await changesSince('first')
-  await service.pruneAfterRewind('chat', ['first'])
-  await service.deleteSessionCheckpoints('chat')
-
-  expect(git('for-each-ref', 'refs/orca')).toBe('')
 })

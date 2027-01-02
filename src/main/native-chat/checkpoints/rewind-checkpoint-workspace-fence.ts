@@ -248,7 +248,7 @@ export class WorkspaceLockMap {
     options?: {
       scope?: WorkspaceScope | null
       onScope?: (scope: WorkspaceScope) => void
-      /** Aborted when a task without one needs the workspace, such as a message's own snapshot. */
+      /** Aborted when a task without one needs the workspace: a message's snapshot or a restore. */
       giveWay?: AbortController
     }
   ): Promise<T> {

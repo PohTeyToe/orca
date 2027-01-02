@@ -321,7 +321,9 @@ export class RewindCheckpointCleaner {
             }
             cleaned = true
           },
-          budget.signal
+          budget.signal,
+          // Not urgent: it waits for shown changes instead of ending them.
+          { giveWay: new AbortController() }
         )
       try {
         // Before the lock, which opens the folder: on a mapped drive that starts the distro.

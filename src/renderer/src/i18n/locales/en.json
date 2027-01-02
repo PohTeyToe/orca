@@ -26220,7 +26220,7 @@
       "changesSince": {
         "action": "Changes since this message",
         "none": "No files changed since this message.",
-        "compared": "Compared {{folder}}, without ignored files, Git LFS files and edits inside submodules.",
+        "compared": "Compared {{folder}}, without ignored files, Git LFS files, folders Orca can't open and repositories inside it.",
         "failed": "Couldn't show the changes since this message. Try again."
       }
     },

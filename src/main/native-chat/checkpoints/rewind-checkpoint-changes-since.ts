@@ -43,5 +43,9 @@ export async function commitChangesSince(
   ]
   // The ref keeps Git from cleaning up the shown commit; the chat's checkpoints take it with them.
   const args = ['fast-import', '--quiet', '--force', '--date-format=now']
-  return (await runCheckpointGit(git, args, { stdin: `${commit.join('\n')}\n` })).stdout.trim()
+  git.signal?.throwIfAborted()
+  // Milliseconds, and cut off it would leave its pack or a lock on the ref behind.
+  const unstopped = { ...git, signal: undefined }
+  const stdin = `${commit.join('\n')}\n`
+  return (await runCheckpointGit(unstopped, args, { stdin })).stdout.trim()
 }

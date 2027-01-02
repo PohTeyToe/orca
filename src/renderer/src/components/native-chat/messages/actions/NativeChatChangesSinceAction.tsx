@@ -48,7 +48,7 @@ export function NativeChatChangesSinceAction({
     }
     const compared = t(
       'components.native-chat.changesSince.compared',
-      'Compared {{folder}}, without ignored files, Git LFS files and edits inside submodules.',
+      "Compared {{folder}}, without ignored files, Git LFS files, folders Orca can't open and repositories inside it.",
       { folder: since.folder }
     )
     if (entries.length === 0) {
