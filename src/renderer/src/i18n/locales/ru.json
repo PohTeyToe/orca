@@ -3829,6 +3829,9 @@
       },
       "azureDevOps": {
         "selfHostedBaseUrlHint": "Для локального Azure DevOps Server также задайте ORCA_AZURE_DEVOPS_API_BASE_URL."
+      },
+      "gitlab": {
+        "signedInHosts": "{{hosts}} · Запросы на слияние, задачи, дела и конвейеры"
       }
     },
     "deleteAccount": {

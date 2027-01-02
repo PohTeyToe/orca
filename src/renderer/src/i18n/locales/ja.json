@@ -2259,6 +2259,9 @@
       },
       "azureDevOps": {
         "selfHostedBaseUrlHint": "セルフホスト版の Azure DevOps Server を使用する場合は、ORCA_AZURE_DEVOPS_API_BASE_URL も設定してください。"
+      },
+      "gitlab": {
+        "signedInHosts": "{{hosts}} · MR、Issue、ToDo、パイプライン"
       }
     },
     "shareSkills": {

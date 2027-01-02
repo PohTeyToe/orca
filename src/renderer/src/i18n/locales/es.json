@@ -2308,6 +2308,9 @@
       },
       "azureDevOps": {
         "selfHostedBaseUrlHint": "Si usas un Azure DevOps Server autohospedado, define también ORCA_AZURE_DEVOPS_API_BASE_URL."
+      },
+      "gitlab": {
+        "signedInHosts": "{{hosts}} · Merge requests, issues, tareas pendientes y pipelines"
       }
     },
     "shareSkills": {

@@ -2247,6 +2247,9 @@
       },
       "azureDevOps": {
         "selfHostedBaseUrlHint": "如使用自托管的 Azure DevOps Server，还需设置 ORCA_AZURE_DEVOPS_API_BASE_URL"
+      },
+      "gitlab": {
+        "signedInHosts": "{{hosts}} · 合并请求、议题、待办事项和流水线"
       }
     },
     "keepAwake": {
