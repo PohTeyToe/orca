@@ -218,11 +218,12 @@ function notifyDisplacedFailedDiffCommentSubmit(args: {
   const release = (): void => {
     actions = null
   }
+  const { draft } = args.queued.pending
   const toastId = toast.error(
     translate(
       'auto.components.diff.comments.displacedFailedSubmit',
       'Failed to save comment on line {{line}}',
-      { line: args.queued.pending.draft.lineNumber }
+      { line: draft.removed?.line ?? draft.lineNumber }
     ),
     {
       duration: 12_000,
@@ -303,7 +304,8 @@ export async function runProtectedDiffCommentSubmit(args: {
       lineNumber,
       startLine,
       body,
-      selectedText: entry.selectedText
+      selectedText: entry.selectedText,
+      removedLine: entry.draft.removed?.line
     })
     succeeded = result !== false
     return result

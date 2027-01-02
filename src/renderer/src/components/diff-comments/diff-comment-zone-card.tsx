@@ -11,6 +11,8 @@ import { appStoreActions } from '@/store/actions'
 import { DiffCommentCard } from './DiffCommentCard'
 import { DiffCommentDraftCard } from './DiffCommentDraftCard'
 import type { DecoratedDiffComment } from './decorated-diff-comment'
+import { getDiffCommentLineMetaLabel } from './diff-comment-line-meta-label'
+import type { DraftZoneEntry } from './diff-comment-view-zone-entry'
 import {
   NotesSendMenu,
   type NotesSendMenuScope
@@ -99,6 +101,10 @@ export function renderDiffCommentZoneCard(
               ? undefined
               : comment.startLine + line - comment.lineNumber
           }
+          {...(comment.removedLine !== undefined && {
+            label: getDiffCommentLineMetaLabel(comment),
+            quote: comment.selectedText
+          })}
           body={comment.body}
           sentAt={comment.sentAt}
           author={comment.author}
@@ -166,7 +172,7 @@ type DiffCommentDraftCardContext = {
 
 export function renderDiffCommentDraftCard(
   root: Root,
-  draft: { lineNumber: number; startLine?: number },
+  draft: DraftZoneEntry['draft'],
   {
     imageUploadAddress,
     placeholder,
@@ -186,6 +192,7 @@ export function renderDiffCommentDraftCard(
           imageUploadAddress={imageUploadAddress}
           lineNumber={draft.lineNumber}
           startLine={draft.startLine}
+          removed={draft.removed}
           placeholder={placeholder}
           submitLabel={submitLabel}
           submittingLabel={submittingLabel}

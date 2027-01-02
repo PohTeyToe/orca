@@ -5,7 +5,7 @@ import {
   diffCommentOwnerKey,
   type DiffCommentOwner
 } from '@/store/slices/diff-comments/diff-comment-owner'
-import { useCallback, useContext, useEffect, useMemo, useRef } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, type RefObject } from 'react'
 import type { editor as monacoEditor } from 'monaco-editor'
 import { createRoot, type Root } from 'react-dom/client'
 import { getCommentBodyLayoutLineCount } from '@/lib/source-control/review/comments/comment-body-line-count'
@@ -34,12 +34,19 @@ import {
 } from './diff-comment-view-zone-entry'
 import type { DiffCommentLineRange, DiffCommentLineTarget } from './diff-comment-line-range'
 import { useDiffCommentDraftZone } from './diff-comment-draft-zone'
+import {
+  findRemovedNoteLine,
+  installRemovedLineAddButton,
+  useRemovedNoteLayout
+} from './removed-diff-line'
 
 type DecoratorArgs = {
   draftKey?: string
   captureCreateComment?: boolean
   commentOwner?: DiffCommentOwner | null
   editor: monacoEditor.ICodeEditor | null
+  /** Set where removed lines can be noted: the diff `editor` is the new file of. */
+  diffEditorRef?: RefObject<monacoEditor.IDiffEditor | null>
   // Monaco destroys model-scoped view zones on model swap, so rebuild even though the editor object is stable.
   monacoModelIdentity?: string
   filePath: string
@@ -70,6 +77,7 @@ export function useDiffCommentDecorator({
   captureCreateComment = false,
   commentOwner = null,
   editor,
+  diffEditorRef,
   monacoModelIdentity,
   filePath,
   worktreeId,
@@ -165,11 +173,18 @@ export function useDiffCommentDecorator({
       return
     }
 
+    const diffEditor = diffEditorRef?.current
+    const removeRemovedLineButton =
+      diffEditor &&
+      installRemovedLineAddButton(diffEditor, resolvedAddButtonLabel, (target) =>
+        onAddCommentClickRef.current({ ...target, top: 0 })
+      )
     const overlay = installDiffCommentAddButtonOverlay({
       editor,
       editorDomNode,
       addButtonLabel: resolvedAddButtonLabel,
       commentableLineSet,
+      skipRemovedLines: Boolean(diffEditor),
       hoverLineRef,
       onAddCommentClickRef
     })
@@ -178,10 +193,12 @@ export function useDiffCommentDecorator({
     return () => {
       overlayRef.current = null
       overlay.dispose()
+      removeRemovedLineButton?.()
     }
   }, [
     resolvedAddButtonLabel,
     commentableLineSet,
+    diffEditorRef,
     editor,
     monacoModelIdentity,
     onAddCommentClickRef
@@ -294,6 +311,9 @@ export function useDiffCommentDecorator({
     const rootsToUnmount: Root[] = []
 
     const findNoteLine = (comment: DecoratedDiffComment): number => {
+      if (comment.removedLine !== undefined && diffEditorRef?.current) {
+        return findRemovedNoteLine(diffEditorRef.current, comment, comment.removedLine)
+      }
       const model = editor.getModel()
       return model ? findDiffCommentLine(model, comment) : comment.lineNumber
     }
@@ -306,7 +326,13 @@ export function useDiffCommentDecorator({
     }
 
     // Center on the line/card pair with includeZones=true; defer past DiffViewer’s restore frame so cached scroll cannot override this request.
-    const scrollToZone = (commentId: string): void => {
+    const scrollToZone = async (commentId: string): Promise<void> => {
+      if (relevantMap.get(commentId)?.removedLine !== undefined) {
+        // A removed line has no place until the text now shown is compared. Monaco types this on its view model only.
+        const diff: Partial<monacoEditor.IDiffEditorViewModel> | null | undefined =
+          diffEditorRef?.current
+        await diff?.waitForDiff?.()
+      }
       cancelScrollToZoneFrame()
       scrollToZoneFrameRef.current = requestAnimationFrame(() => {
         scrollToZoneFrameRef.current = null
@@ -450,6 +476,7 @@ export function useDiffCommentDecorator({
     activeGroupId,
     cancelScrollToZoneFrame,
     commentOwner,
+    diffEditorRef,
     ownerKey,
     relevantComments,
     editor,
@@ -459,6 +486,8 @@ export function useDiffCommentDecorator({
     viewTabId,
     worktreeId
   ])
+
+  useRemovedNoteLayout(editor, diffEditorRef, zonesRef, relevantComments)
 
   // Resolve scroll requests here after layout or in onDomNodeTop before layout, sharing pendingScrollRef.
   useEffect(() => {

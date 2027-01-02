@@ -33,7 +33,7 @@ export function formatDiffComment(c: DiffComment): string {
   // The comment goes before the code, or a chat folds it away under a long excerpt.
   return [
     `File: ${c.filePath}`,
-    locationLabel,
+    c.removedLine ? `Line: ${c.removedLine} (removed, old version)` : locationLabel,
     comment,
     ...(excerpt ? ['Excerpt:', fenceCodeExcerpt(excerpt)] : [])
   ].join('\n')

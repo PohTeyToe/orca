@@ -37,3 +37,24 @@ it('keeps a newer same-ID edit when an older delivery receipt reaches the worksp
   })
   expect(explicitClear.diffComments?.map((note) => note.body)).toEqual(['Added on another device'])
 })
+
+it('keeps what a note is about when an older phone edits it without knowing the field', () => {
+  const note: DiffComment = {
+    id: 'note',
+    worktreeId: 'project::workspace',
+    filePath: 'cart.ts',
+    lineNumber: 6,
+    removedLine: 8,
+    body: 'Why is this gone?',
+    createdAt: 1,
+    side: 'modified'
+  }
+  const { removedLine: _unknown, ...fromPhone } = note
+
+  const merged = mergeWorktreeMetaForWrite(
+    mergeWorktreeMetaForWrite(undefined, { diffComments: [note] }),
+    { diffCommentsBase: [fromPhone], diffComments: [{ ...fromPhone, sentAt: 2 }] }
+  )
+
+  expect(merged.diffComments).toEqual([{ ...note, sentAt: 2 }])
+})

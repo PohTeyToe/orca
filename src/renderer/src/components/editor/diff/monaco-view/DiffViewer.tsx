@@ -160,7 +160,8 @@ export default function DiffViewer({
       lineNumber,
       startLine,
       body,
-      selectedText
+      selectedText,
+      removedLine
     }: SubmittedDiffComment): Promise<boolean> => {
       if (onAddLineComment) {
         return onAddLineComment({ lineNumber, startLine, body })
@@ -176,6 +177,7 @@ export default function DiffViewer({
             selectedText,
             startLine,
             lineNumber,
+            removedLine,
             body,
             side: 'modified'
           })
@@ -200,6 +202,8 @@ export default function DiffViewer({
     captureCreateComment: !onAddLineComment,
     commentOwner,
     editor: hasLineCommentAction ? modifiedEditor : null,
+    // Hosted reviews take comments on the new file only.
+    diffEditorRef: onAddLineComment ? undefined : diffEditorRef,
     monacoModelIdentity: modifiedModelKey ?? modelKey,
     filePath: relativePath,
     worktreeId: worktreeId ?? '',

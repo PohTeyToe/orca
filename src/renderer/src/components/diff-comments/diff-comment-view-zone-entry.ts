@@ -6,6 +6,7 @@ import { COMBINED_DIFF_VIEWPORT_SELECTOR } from '../editor/combined-diff/scroll-
 import { getDiffCommentExcerpt } from './diff-comment-excerpt'
 import { installDiffCommentZoneMouseDownStopper } from './diff-comment-zone-mouse-events'
 import { wasNoteBoxLeftInUse } from './note-edit-focus'
+import type { RemovedDiffLine } from './removed-diff-line'
 
 /** `laidOutLine` is the line Monaco last placed the note under; `afterLineNumber` can move on from it. */
 export type NoteZoneDelegate = monacoEditor.IViewZone & { laidOutLine?: number }
@@ -26,7 +27,7 @@ export type ZoneEntry = {
 
 export type SubmittedDiffComment = Pick<
   DiffComment,
-  'body' | 'lineNumber' | 'selectedText' | 'startLine'
+  'body' | 'lineNumber' | 'removedLine' | 'selectedText' | 'startLine'
 >
 
 export type DraftZoneEntry = {
@@ -36,7 +37,7 @@ export type DraftZoneEntry = {
   marginDomNode: HTMLElement
   delegate: DraftZoneDelegate
   root: Root
-  draft: { lineNumber: number; startLine?: number }
+  draft: { lineNumber: number; startLine?: number; removed?: RemovedDiffLine }
   // The model lines `draft` was placed on; a refresh maps the draft through the edit from these.
   baseLines: string[]
   // Read once when the box opens; by the time of a save, the noted lines may be gone.
@@ -174,7 +175,9 @@ export function showOpenedDiffCommentDraft(
   entry: DraftZoneEntry
 ): void {
   const { delegate, domNode } = entry
-  const boxTop = editor.getBottomForLineNumber(entry.draft.lineNumber)
+  const { lineNumber } = entry.draft
+  // A line removed from the top of the file has no line above it.
+  const boxTop = lineNumber && editor.getBottomForLineNumber(lineNumber)
   let scrollTop = Math.min(
     boxTop,
     boxTop + DRAFT_ZONE_DEFAULT_HEIGHT - editor.getLayoutInfo().height
@@ -243,7 +246,11 @@ export function createDiffCommentDraftZoneEntry(
     root,
     draft,
     baseLines,
-    selectedText: restore ? restore.selectedText : getDiffCommentExcerpt(baseLines, draft),
+    selectedText: draft.removed
+      ? draft.removed.text
+      : restore
+        ? restore.selectedText
+        : getDiffCommentExcerpt(baseLines, draft),
     body: initialBody,
     createComment,
     submitting: false,

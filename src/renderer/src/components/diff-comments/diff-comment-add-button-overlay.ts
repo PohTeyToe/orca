@@ -10,19 +10,23 @@ import {
   installDiffCommentRangeDrag,
   type DiffCommentRangeDragHandle
 } from './diff-comment-range-drag'
+import type { DraftZoneEntry } from './diff-comment-view-zone-entry'
 
 // Monaco glyph decorations don't expose usable click events, so we own an absolutely-positioned "+" button that follows the hovered line.
+
+/** What an inline diff draws removed lines in, between the lines of the new file. */
+export const REMOVED_LINES_SELECTOR = '.line-delete, .inline-deleted-margin-view-zone'
 
 type AddButtonOverlayArgs = {
   editor: monacoEditor.ICodeEditor
   editorDomNode: HTMLElement
   addButtonLabel: string
   commentableLineSet: Set<number> | null
+  // Removed lines have a button of their own.
+  skipRemovedLines: boolean
   // The hovered line survives model-swap rebuilds so a press on the parked button still has an anchor.
   hoverLineRef: RefObject<number | null>
-  onAddCommentClickRef: RefObject<
-    (args: { lineNumber: number; startLine?: number; top: number }) => void
-  >
+  onAddCommentClickRef: RefObject<(args: DraftZoneEntry['draft'] & { top: number }) => void>
 }
 
 export type DiffCommentAddButtonOverlayHandle = {
@@ -31,21 +35,27 @@ export type DiffCommentAddButtonOverlayHandle = {
   isDragging: DiffCommentRangeDragHandle['isDragging']
 }
 
+export function createAddNoteButton(label: string): HTMLButtonElement {
+  const plus = document.createElement('button')
+  plus.type = 'button'
+  plus.className = 'orca-diff-comment-add-btn'
+  plus.title = label
+  plus.setAttribute('aria-label', label)
+  plus.innerHTML =
+    '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>'
+  return plus
+}
+
 export function installDiffCommentAddButtonOverlay({
   editor,
   editorDomNode,
   addButtonLabel,
   commentableLineSet,
+  skipRemovedLines,
   hoverLineRef,
   onAddCommentClickRef
 }: AddButtonOverlayArgs): DiffCommentAddButtonOverlayHandle {
-  const plus = document.createElement('button')
-  plus.type = 'button'
-  plus.className = 'orca-diff-comment-add-btn'
-  plus.title = addButtonLabel
-  plus.setAttribute('aria-label', addButtonLabel)
-  plus.innerHTML =
-    '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>'
+  const plus = createAddNoteButton(addButtonLabel)
   plus.style.display = 'none'
   editorDomNode.appendChild(plus)
 
@@ -121,7 +131,8 @@ export function installDiffCommentAddButtonOverlay({
     if (srcEvent && plus.contains(srcEvent.target as Node)) {
       return
     }
-    const ln = e.target.position?.lineNumber ?? null
+    const onRemovedLine = skipRemovedLines && e.target.element?.closest(REMOVED_LINES_SELECTOR)
+    const ln = onRemovedLine ? null : (e.target.position?.lineNumber ?? null)
     if (ln == null || !canCommentOnLine(ln)) {
       hoverLineRef.current = null
       setDisplay('none')

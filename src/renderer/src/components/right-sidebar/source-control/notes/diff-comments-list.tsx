@@ -4,6 +4,7 @@ import {
   getDiffCommentLineLabel,
   getDiffCommentSource
 } from '@/lib/source-control/review/comments/diff-comment-compat'
+import { getDiffCommentLineMetaLabel } from '@/components/diff-comments/diff-comment-line-meta-label'
 import { formatDiffComment } from '../../../../../../shared/file-review/diff-comments-format'
 import { cn } from '@/lib/class-names'
 import { copyClipboardText } from '@/lib/clipboard/copy-clipboard-text'
@@ -16,9 +17,12 @@ import { lazyWorktreeHostFoldsUnicodeSpellings } from '@/runtime/hosts/platform/
 import { listedPathSpelling } from '../../../../../../shared/git/status/git-path-decoration'
 
 function getLocalizedDiffCommentLineLabel(
-  comment: Pick<DiffComment, 'lineNumber' | 'startLine'>,
+  comment: Pick<DiffComment, 'lineNumber' | 'removedLine' | 'startLine'>,
   t: Translate = translate
 ): string {
+  if (comment.removedLine !== undefined) {
+    return getDiffCommentLineMetaLabel(comment, t)
+  }
   // Line zero is the file-level note sentinel, not a real line.
   if (comment.lineNumber === 0) {
     return t(
@@ -69,7 +73,9 @@ export function DiffCommentsInlineList({
       map.set(key, list)
     }
     for (const list of map.values()) {
-      list.sort((a, b) => a.lineNumber - b.lineNumber)
+      list.sort(
+        (a, b) => a.lineNumber - b.lineNumber || (a.removedLine ?? 0) - (b.removedLine ?? 0)
+      )
     }
     return Array.from(map.entries())
   }, [comments, worktreeId])
@@ -195,7 +201,7 @@ export function DiffCommentsInlineList({
                   aria-label={t(
                     'auto.components.right.sidebar.SourceControl.c085946bda',
                     'Copy note on line {{value0}}',
-                    { value0: c.lineNumber }
+                    { value0: c.removedLine ?? c.lineNumber }
                   )}
                 >
                   {copiedId === c.id ? <Check className="size-3" /> : <Copy className="size-3" />}
@@ -208,7 +214,7 @@ export function DiffCommentsInlineList({
                   aria-label={t(
                     'auto.components.right.sidebar.SourceControl.c321542ee2',
                     'Delete note on line {{value0}}',
-                    { value0: c.lineNumber }
+                    { value0: c.removedLine ?? c.lineNumber }
                   )}
                 >
                   <Trash className="size-3" />

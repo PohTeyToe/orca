@@ -15,9 +15,12 @@ export function isMarkdownComment<T extends Pick<DiffComment, 'source'>>(
 }
 
 export function getDiffCommentLineLabel(
-  comment: Pick<DiffComment, 'lineNumber' | 'startLine'>,
+  comment: Pick<DiffComment, 'lineNumber' | 'removedLine' | 'startLine'>,
   compact = false
 ): string {
+  if (comment.removedLine !== undefined) {
+    return compact ? `-L${comment.removedLine}` : `Removed line ${comment.removedLine}`
+  }
   if (comment.startLine !== undefined && comment.startLine !== comment.lineNumber) {
     return compact
       ? `L${comment.startLine}-L${comment.lineNumber}`

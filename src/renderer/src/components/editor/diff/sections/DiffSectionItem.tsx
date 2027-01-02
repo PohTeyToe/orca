@@ -151,6 +151,8 @@ export const DiffSectionItem = memo(function DiffSectionItem({
     captureCreateComment: !onAddLineComment,
     commentOwner,
     editor: hasLineCommentAction ? modifiedEditor : null,
+    // Hosted reviews take comments on the new file only.
+    diffEditorRef: onAddLineComment ? undefined : diffEditorRef,
     monacoModelIdentity: `${modelPathBase}:modified`,
     filePath: section.path,
     worktreeId: worktreeId ?? '',

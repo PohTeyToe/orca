@@ -11,12 +11,15 @@ import { useTranslate } from '@/i18n/use-translate'
 import { getCommentBodySubmitState } from '@/lib/source-control/review/comments/comment-body-submit-state'
 import { toast } from 'sonner'
 import { FAILED_DRAFT_TOAST_ACTION_CLASS } from './diff-comment-draft-submit'
+import { DiffCommentQuote } from './DiffCommentQuote'
+import type { RemovedDiffLine } from './removed-diff-line'
 import { fitNoteField, refitNoteField } from './note-field-height'
 import { installOpenDraftAddReviewNoteGuard } from '../editor/commands/editor-shortcuts'
 
 type DiffCommentDraftCardProps = {
   lineNumber: number
   startLine?: number
+  removed?: RemovedDiffLine
   imageUploadAddress?: GitHubImageIntake['address']
   placeholder?: string
   submitLabel?: string
@@ -33,6 +36,7 @@ const MIN_FIELD_HEIGHT_PX = 60
 export function DiffCommentDraftCard({
   lineNumber,
   startLine,
+  removed,
   imageUploadAddress,
   placeholder,
   submitLabel,
@@ -214,8 +218,11 @@ export function DiffCommentDraftCard({
     >
       <div className="orca-diff-comment-content-col gap-2">
         <div id={labelId} className="orca-diff-comment-popover-label">
-          {headerLabel}
+          {removed
+            ? t('diffComments.removedLine', 'Removed line {{line}}', { line: removed.line })
+            : headerLabel}
         </div>
+        <DiffCommentQuote quote={removed?.text} />
 
         {/* Textarea */}
         <ImeTextarea

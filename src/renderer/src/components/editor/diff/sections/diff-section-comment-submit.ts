@@ -47,6 +47,7 @@ export async function submitDiffSectionComment({
     selectedText: target.selectedText,
     startLine: target.startLine,
     lineNumber: target.lineNumber,
+    removedLine: target.removedLine,
     body,
     side: 'modified'
   })

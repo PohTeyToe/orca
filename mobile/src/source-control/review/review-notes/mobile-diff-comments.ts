@@ -79,6 +79,7 @@ export function normalizeMobileDiffComments(value: unknown, worktreeId: string):
       selectedText: typeof candidate.selectedText === 'string' ? candidate.selectedText : undefined,
       startLine: typeof candidate.startLine === 'number' ? candidate.startLine : undefined,
       lineNumber,
+      removedLine: typeof candidate.removedLine === 'number' ? candidate.removedLine : undefined,
       countsFileLines: candidate.countsFileLines === true ? true : undefined,
       body,
       createdAt,

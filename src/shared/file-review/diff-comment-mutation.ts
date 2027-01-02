@@ -103,7 +103,10 @@ export function mergeDiffCommentMutation(
     const edited = JSON.stringify({ ...before, filePath: after.filePath }) !== JSON.stringify(after)
     // A write that keeps the wording, like a sent mark, must not undo another client's rewording.
     const rewordedElsewhere = after.body === before.body && comment.body !== before.body
-    const next = edited && !rewordedElsewhere ? after : comment
+    // An older phone sends a note back without the field it doesn't know.
+    const { removedLine } = comment
+    const edit = removedLine === undefined ? after : { ...after, removedLine }
+    const next = edited && !rewordedElsewhere ? edit : comment
     const filePath = after.filePath === before.filePath ? comment.filePath : after.filePath
     return [next.filePath === filePath ? next : { ...next, filePath }]
   })

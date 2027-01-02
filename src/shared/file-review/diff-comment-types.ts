@@ -36,6 +36,8 @@ export type DiffComment = {
   /** Inclusive range start. Must be <= lineNumber when present. */
   startLine?: number
   lineNumber: number
+  /** The noted line's number in the old version, when the diff removes it; `lineNumber` is then the line above. */
+  removedLine?: number
   /** Set on markdown notes; lines of older ones may count the rich editor's serialized text. */
   countsFileLines?: boolean
   body: string

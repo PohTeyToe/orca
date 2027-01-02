@@ -41,9 +41,7 @@ export type UseDiffCommentDraftZoneArgs = {
 
 type DiffCommentDraftZoneHandle = {
   isDraftOpen: () => boolean
-  onAddCommentClickRef: React.RefObject<
-    (args: { lineNumber: number; startLine?: number; top: number }) => void
-  >
+  onAddCommentClickRef: React.RefObject<(args: DraftZoneEntry['draft'] & { top: number }) => void>
 }
 
 export function useDiffCommentDraftZone({
@@ -67,9 +65,9 @@ export function useDiffCommentDraftZone({
   const failedSubmitQueueRef = useRef<QueuedDiffCommentDraft[]>([])
   const previousModelIdentityRef = useRef(monacoModelIdentity)
   const reanchorFrameRef = useRef<number | null>(null)
-  const onAddCommentClickRef = useRef<
-    (args: { lineNumber: number; startLine?: number; top: number }) => void
-  >(() => {})
+  const onAddCommentClickRef = useRef<(args: DraftZoneEntry['draft'] & { top: number }) => void>(
+    () => {}
+  )
 
   // A save settling after unmount must not restore an undisposable retry card.
   const unmountedRef = useRef(false)
@@ -180,7 +178,10 @@ export function useDiffCommentDraftZone({
 
       const baseLines = model.getLinesContent()
       const draft = restore
-        ? remapDiffCommentDraft(requestedDraft, restore.baseLines, baseLines)
+        ? {
+            ...remapDiffCommentDraft(requestedDraft, restore.baseLines, baseLines),
+            removed: requestedDraft.removed
+          }
         : requestedDraft
       disposeDraftZone()
       let cardWidth = 0
@@ -272,7 +273,7 @@ export function useDiffCommentDraftZone({
   }, [openDraft])
 
   const openDraftFromArgs = useCallback(
-    (args: { lineNumber: number; startLine?: number; top: number }): void => {
+    (args: DraftZoneEntry['draft'] & { top: number }): void => {
       if (!canOpenDraft) {
         return
       }
@@ -289,7 +290,7 @@ export function useDiffCommentDraftZone({
       cancelReanchorFrame()
       pendingDraftRef.current = null
       const createComment = current?.createComment ?? pending?.createComment
-      const target = { lineNumber: args.lineNumber, startLine: args.startLine }
+      const { top: _top, ...target } = args
       // The card must exist before the next key is typed, so it can't wait for a render.
       flushSync(() => openDraft(target, carriedBody, createComment))
       const opened = draftZoneRef.current
