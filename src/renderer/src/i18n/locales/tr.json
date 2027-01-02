@@ -32061,7 +32061,9 @@
   },
   "diffComments": {
     "lineRangeMeta": "{{start}}-{{end}}. satırlar",
-    "lineMeta": "{{line}}. satır"
+    "lineMeta": "{{line}}. satır",
+    "removedLineMeta": "kaldırılan satır {{line}}",
+    "removedLine": "Kaldırılan satır {{line}}"
   },
   "agentSendTargets": {
     "disabledReason": {

@@ -32170,7 +32170,9 @@
   },
   "diffComments": {
     "lineRangeMeta": "Zeilen {{start}}-{{end}}",
-    "lineMeta": "Zeile {{line}}"
+    "lineMeta": "Zeile {{line}}",
+    "removedLineMeta": "entfernte Zeile {{line}}",
+    "removedLine": "Entfernte Zeile {{line}}"
   },
   "agentSendTargets": {
     "disabledReason": {

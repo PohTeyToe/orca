@@ -32219,7 +32219,9 @@
   },
   "diffComments": {
     "lineRangeMeta": "{{start}}-{{end}}줄",
-    "lineMeta": "{{line}}줄"
+    "lineMeta": "{{line}}줄",
+    "removedLineMeta": "삭제된 {{line}}줄",
+    "removedLine": "삭제된 {{line}}줄"
   },
   "agentSendTargets": {
     "disabledReason": {

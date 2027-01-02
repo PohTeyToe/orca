@@ -32200,7 +32200,9 @@
   },
   "diffComments": {
     "lineRangeMeta": "{{start}}-{{end}} 行目",
-    "lineMeta": "{{line}} 行目"
+    "lineMeta": "{{line}} 行目",
+    "removedLineMeta": "削除された {{line}} 行目",
+    "removedLine": "削除された {{line}} 行目"
   },
   "agentSendTargets": {
     "disabledReason": {

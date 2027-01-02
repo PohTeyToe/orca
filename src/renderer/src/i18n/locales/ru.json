@@ -33400,7 +33400,9 @@
   },
   "diffComments": {
     "lineRangeMeta": "строки {{start}}-{{end}}",
-    "lineMeta": "строка {{line}}"
+    "lineMeta": "строка {{line}}",
+    "removedLineMeta": "удалённая строка {{line}}",
+    "removedLine": "Удалённая строка {{line}}"
   },
   "agentSendTargets": {
     "disabledReason": {

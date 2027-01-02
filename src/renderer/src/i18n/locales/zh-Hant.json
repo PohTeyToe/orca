@@ -32154,7 +32154,9 @@
   },
   "diffComments": {
     "lineRangeMeta": "第 {{start}}-{{end}} 行",
-    "lineMeta": "第 {{line}} 行"
+    "lineMeta": "第 {{line}} 行",
+    "removedLineMeta": "已刪除的第 {{line}} 行",
+    "removedLine": "已刪除的第 {{line}} 行"
   },
   "agentSendTargets": {
     "disabledReason": {

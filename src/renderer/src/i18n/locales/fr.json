@@ -32849,7 +32849,9 @@
   },
   "diffComments": {
     "lineRangeMeta": "lignes {{start}}-{{end}}",
-    "lineMeta": "ligne {{line}}"
+    "lineMeta": "ligne {{line}}",
+    "removedLineMeta": "ligne supprimée {{line}}",
+    "removedLine": "Ligne supprimée {{line}}"
   },
   "agentSendTargets": {
     "disabledReason": {
